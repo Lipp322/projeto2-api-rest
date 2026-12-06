@@ -1,0 +1,290 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cybersecurity Dashboard</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px;
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        header {
+            background: #172554;
+            color: white;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+        }
+
+        h1 {
+            margin: 0 0 8px;
+        }
+
+        section {
+            background: white;
+            padding: 22px;
+            border-radius: 10px;
+            margin-bottom: 22px;
+            box-shadow: 0 2px 8px #00000010;
+        }
+
+        .filtros {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        input, select, button {
+            padding: 11px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        .estatisticas {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .card {
+            background: #eff6ff;
+            padding: 20px;
+            border-radius: 8px;
+            min-width: 150px;
+            flex: 1;
+        }
+
+        .card strong {
+            display: block;
+            font-size: 25px;
+            margin-top: 8px;
+            color: #1d4ed8;
+        }
+
+        .tabela {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        th {
+            background: #f8fafc;
+        }
+
+        #mensagem {
+            margin-top: 15px;
+            color: #b91c1c;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 12px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>Cybersecurity Dashboard</h1>
+        <p>Consulta e análise de ataques cibernéticos</p>
+    </header>
+
+    <section>
+        <h2>Estatísticas</h2>
+        <button onclick="carregarEstatisticas()">
+            Atualizar estatísticas
+        </button>
+
+        <div id="estatisticas" class="estatisticas"></div>
+    </section>
+
+    <section>
+        <h2>Filtrar ataques</h2>
+
+        <div class="filtros">
+            <input
+                type="text"
+                id="tipoAtaque"
+                placeholder="Tipo de ataque"
+            >
+
+            <input
+                type="text"
+                id="gravidade"
+                placeholder="Gravidade"
+            >
+
+            <input
+                type="text"
+                id="protocolo"
+                placeholder="Protocolo"
+            >
+
+            <button onclick="carregarAtaques()">
+                Pesquisar
+            </button>
+
+            <button onclick="limparFiltros()">
+                Limpar
+            </button>
+        </div>
+    </section>
+
+    <section>
+        <h2>Registros de ataques</h2>
+
+        <div class="tabela">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Tipo</th>
+                        <th>Gravidade</th>
+                        <th>Protocolo</th>
+                        <th>IP de origem</th>
+                        <th>IP de destino</th>
+                    </tr>
+                </thead>
+
+                <tbody id="tabelaAtaques">
+                </tbody>
+            </table>
+        </div>
+
+        <p id="mensagem"></p>
+    </section>
+
+    <script>
+        async function carregarEstatisticas() {
+            const area = document.getElementById("estatisticas");
+
+            try {
+                const resposta = await fetch(
+                    "/api/ataques/estatisticas/tipos"
+                );
+
+                if (!resposta.ok) {
+                    throw new Error("Erro ao buscar estatísticas.");
+                }
+
+                const dados = await resposta.json();
+
+                area.innerHTML = "";
+
+                for (const tipo in dados) {
+                    area.innerHTML += `
+                        <div class="card">
+                            ${tipo}
+                            <strong>${dados[tipo]}</strong>
+                        </div>
+                    `;
+                }
+
+            } catch (erro) {
+                area.innerHTML = "Não foi possível carregar as estatísticas.";
+            }
+        }
+
+        async function carregarAtaques() {
+            const tabela = document.getElementById("tabelaAtaques");
+            const mensagem = document.getElementById("mensagem");
+
+            tabela.innerHTML = "";
+            mensagem.textContent = "";
+
+            const tipo = document.getElementById("tipoAtaque").value;
+            const gravidade = document.getElementById("gravidade").value;
+            const protocolo = document.getElementById("protocolo").value;
+
+            const parametros = new URLSearchParams();
+
+            parametros.set("pagina", "0");
+            parametros.set("tamanho", "10");
+
+            if (tipo) parametros.set("tipoAtaque", tipo);
+            if (gravidade) parametros.set("gravidade", gravidade);
+            if (protocolo) parametros.set("protocolo", protocolo);
+
+            try {
+                const resposta = await fetch(
+                    "/api/ataques/filtrar?" + parametros.toString()
+                );
+
+                if (!resposta.ok) {
+                    throw new Error("Erro ao consultar ataques.");
+                }
+
+                const pagina = await resposta.json();
+
+                if (pagina.content.length === 0) {
+                    mensagem.textContent = "Nenhum registro encontrado.";
+                    return;
+                }
+
+                pagina.content.forEach(ataque => {
+                    tabela.innerHTML += `
+                        <tr>
+                            <td>${ataque.id ?? ""}</td>
+                            <td>${ataque.attackType ?? ""}</td>
+                            <td>${ataque.severityLevel ?? ""}</td>
+                            <td>${ataque.protocol ?? ""}</td>
+                            <td>${ataque.sourceIpAddress ?? ""}</td>
+                            <td>${ataque.destinationIpAddress ?? ""}</td>
+                        </tr>
+                    `;
+                });
+
+            } catch (erro) {
+                mensagem.textContent =
+                    "Não foi possível consultar os ataques. Verifique a autenticação.";
+            }
+        }
+
+        function limparFiltros() {
+            document.getElementById("tipoAtaque").value = "";
+            document.getElementById("gravidade").value = "";
+            document.getElementById("protocolo").value = "";
+
+            carregarAtaques();
+        }
+
+        carregarEstatisticas();
+        carregarAtaques();
+    </script>
+
+</body>
+</html>
